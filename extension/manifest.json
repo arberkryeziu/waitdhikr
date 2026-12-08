@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "WaitDhikr — Replit & AI Wait Remembrance",
+  "version": "1.0.0",
+  "description": "Design for remembrance, not for distraction. Detects Replit Agent, Claude, ChatGPT, and Gemini waiting states and triggers WaitDhikr.",
+  "permissions": [],
+  "host_permissions": [
+    "http://127.0.0.1:47831/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://replit.com/*",
+        "https://claude.ai/*",
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

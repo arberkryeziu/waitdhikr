@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# WaitDhikr CLI Wrapper — turns terminal builds & AI waits into micro-Dhikr.
+# Usage: ./cli/waitdhikr npm run build
+#        ./cli/waitdhikr sleep 10
+
+set -u
+
+PORT="${WAITDHIKR_PORT:-47831}"
+
+if [ "$#" -eq 0 ]; then
+  echo "Usage: waitdhikr <command...>"
+  echo "Example: waitdhikr npm run build"
+  exit 1
+fi
+
+CMD_LABEL="$1"
+if [ "$#" -gt 1 ]; then
+  CMD_LABEL="$1 $2"
+fi
+
+ENCODED_LABEL=$(printf '%s' "$CMD_LABEL" | sed 's/ /+/g')
+
+# Notify the native macOS WaitDhikr app (silently ignores if app isn't running)
+curl -s --max-time 0.5 "http://127.0.0.1:${PORT}/start?label=${ENCODED_LABEL}" >/dev/null 2>&1 || true
+
+DHIKRS=(
+  "سُبْحَانَ اللَّهِ  · SubhanAllah (Soften shoulders · Blink slowly)"
+  "الْحَمْدُ لِلَّهِ  · Alhamdulillah (Inhale gently for 4s)"
+  "اللَّهُ أَكْبَرُ  · Allahu Akbar (Unclench jaw · Exhale)"
+  "أَسْتَغْفِرُ اللَّهَ  · Astaghfirullah (Look 6m away)"
+)
+
+START_TS=$(date +%s)
+IDX=$((START_TS % ${#DHIKRS[@]}))
+printf "\n  ☾ WaitDhikr · %s\n\n" "${DHIKRS[$IDX]}"
+
+# Execute the actual command
+"$@"
+EXIT_CODE=$?
+
+END_TS=$(date +%s)
+ELAPSED=$((END_TS - START_TS))
+
+# Stop the native macOS cursor pill
+curl -s --max-time 0.5 "http://127.0.0.1:${PORT}/stop" >/dev/null 2>&1 || true
+
+printf "\n  ✓ %ss reclaimed for remembrance (exit %s)\n" "$ELAPSED" "$EXIT_CODE"
+exit "$EXIT_CODE"
