@@ -298,29 +298,34 @@ export default function App() {
 
       {/* Full-screen Frosted-Blur Ayah & 20-20-20 Eye Reset */}
       {showEyeReset && (
-        <div className="fixed inset-0 z-50 bg-[#0A0C0F]/65 backdrop-blur-2xl flex flex-col items-center justify-between py-12 px-6 text-center">
+        <div className="fixed inset-0 z-50 bg-[#0A0C0F]/68 backdrop-blur-2xl flex flex-col items-center justify-between py-12 px-6 text-center">
           <div />
 
-          <div className="flex flex-col items-center gap-10 max-w-lg">
-            <div className="relative flex items-center justify-center w-64 h-64">
+          <div className="flex flex-col items-center gap-9 max-w-xl">
+            {/* Standalone breathing halo above the verse — never collides with text */}
+            <div className="relative flex items-center justify-center w-28 h-28">
               <div
                 className="absolute inset-0 rounded-full border border-gold/25 transition-transform duration-[4000ms] ease-in-out"
-                style={{ transform: breatheIn ? 'scale(1.14)' : 'scale(0.86)' }}
+                style={{ transform: breatheIn ? 'scale(1.18)' : 'scale(0.86)' }}
               />
               <div
-                className="absolute inset-4 rounded-full bg-gold/10 transition-transform duration-[4000ms] ease-in-out"
-                style={{ transform: breatheIn ? 'scale(1.1)' : 'scale(0.82)' }}
+                className="absolute inset-3 rounded-full bg-gold/10 transition-transform duration-[4000ms] ease-in-out"
+                style={{ transform: breatheIn ? 'scale(1.14)' : 'scale(0.82)' }}
               />
-              <div className="relative z-10 px-6 space-y-2.5">
-                <p className="font-arabic text-3xl text-ivory leading-relaxed">
-                  {ayahOfTheDay.arabic}
-                </p>
-                <p className="text-xs text-gold leading-relaxed">{ayahOfTheDay.translation}</p>
-                <p className="text-[11px] text-ivory/45">{ayahOfTheDay.reference}</p>
-              </div>
+              <span className="w-2 h-2 rounded-full bg-gold/90" />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-3.5 px-4">
+              <p className="font-arabic text-3xl sm:text-4xl text-ivory leading-relaxed">
+                {ayahOfTheDay.arabic}
+              </p>
+              <p className="text-sm sm:text-base text-gold leading-relaxed max-w-lg mx-auto">
+                {ayahOfTheDay.translation}
+              </p>
+              <p className="text-xs text-ivory/45">{ayahOfTheDay.reference}</p>
+            </div>
+
+            <div className="space-y-1.5 pt-2">
               <p className="text-sm text-ivory/85">Look 6 meters away · Breathe</p>
               <p className="text-xs font-mono text-ivory/45">{eyeSecondsLeft}s</p>
             </div>

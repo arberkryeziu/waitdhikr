@@ -19,6 +19,13 @@ mkdir -p "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/WaitDhikr"
 chmod +x "$APP_BUNDLE/Contents/MacOS/WaitDhikr"
 
+# Generate artistic AppIcon.icns
+ICONSET_DIR="$DIST_DIR/AppIcon.iconset"
+if swift "$SCRIPT_DIR/generate-icon.swift" "$ICONSET_DIR" >/dev/null 2>&1; then
+  iconutil -c icns "$ICONSET_DIR" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
+  rm -rf "$ICONSET_DIR"
+fi
+
 cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -28,6 +35,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>WaitDhikr</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>dev.waitdhikr.macos</string>
   <key>CFBundleInfoDictionaryVersion</key>

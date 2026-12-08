@@ -20,6 +20,9 @@ final class AppState: ObservableObject {
     @Published var subtleChimeEnabled: Bool = false {
         didSet { savePreferences() }
     }
+    @Published var hasCompletedOnboarding: Bool = false {
+        didSet { savePreferences() }
+    }
     @Published var clicksPerDhikr: Int = 12
     @Published var eyeResetIntervalMinutes: Int = 35
     @Published var eyeResetAutoEnabled: Bool = true
@@ -205,10 +208,12 @@ final class AppState: ObservableObject {
 
     private func loadPreferences() {
         subtleChimeEnabled = UserDefaults.standard.bool(forKey: "wd_subtle_chime")
+        hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "wd_onboarding_done")
     }
 
     private func savePreferences() {
         UserDefaults.standard.set(subtleChimeEnabled, forKey: "wd_subtle_chime")
+        UserDefaults.standard.set(hasCompletedOnboarding, forKey: "wd_onboarding_done")
     }
 
     private func loadStats() {
