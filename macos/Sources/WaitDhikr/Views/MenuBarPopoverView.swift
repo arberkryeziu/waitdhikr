@@ -4,7 +4,7 @@ import AppKit
 struct MenuBarPopoverView: View {
     @ObservedObject var state: AppState
     let onOpenAccessibility: () -> Void
-    @State private var copiedHook = false
+    @State private var hookStatusMessage: String?
 
     private let gold = Color(red: 0.88, green: 0.72, blue: 0.42)
     private let sage = Color(red: 0.56, green: 0.72, blue: 0.62)
@@ -24,7 +24,7 @@ struct MenuBarPopoverView: View {
             if !state.hasCompletedOnboarding {
                 onboardingCard
             } else {
-                // Live automatic status — makes it 100% clear nothing needs to be clicked manually
+                // Live automatic status
                 HStack(alignment: .top, spacing: 8) {
                     Circle()
                         .fill(statusColor)
@@ -54,7 +54,7 @@ struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                 }
 
-                // Clearly labeled optional manual actions (not required for normal use)
+                // Clearly labeled optional manual actions
                 HStack(spacing: 8) {
                     Button(action: {
                         if state.isWaiting {
@@ -87,7 +87,7 @@ struct MenuBarPopoverView: View {
 
                 Divider()
 
-                // Pure essential toggles — Dhikr adapts contextually by time of day
+                // Pure essential toggles — Dhikr adapts contextually by time & wait duration
                 VStack(alignment: .leading, spacing: 9) {
                     Toggle("Auto-detect Replit & Claude", isOn: $state.desktopAppWatcherEnabled)
                         .font(.system(size: 12))
@@ -100,13 +100,31 @@ struct MenuBarPopoverView: View {
                     Toggle("Subtle completion chime", isOn: $state.subtleChimeEnabled)
                         .font(.system(size: 12))
                         .toggleStyle(.switch)
+
+                    Toggle("Launch at login", isOn: Binding(
+                        get: { state.launchAtLoginEnabled },
+                        set: { state.setLaunchAtLogin($0) }
+                    ))
+                    .font(.system(size: 12))
+                    .toggleStyle(.switch)
+                }
+
+                if state.waitsReclaimedToday > 0 {
+                    Text("Today you turned \(state.waitsReclaimedToday) \(state.waitsReclaimedToday == 1 ? "wait" : "waits") into remembrance.")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.secondary)
                 }
 
                 Divider()
 
                 HStack {
-                    Button(action: copyClaudeHook) {
-                        Text(copiedHook ? "Copied hook" : "Copy Claude / CLI hook")
+                    Button(action: {
+                        hookStatusMessage = state.installClaudeCodeHook()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                            hookStatusMessage = nil
+                        }
+                    }) {
+                        Text(hookStatusMessage ?? "Install Claude Code hook")
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }
@@ -124,9 +142,10 @@ struct MenuBarPopoverView: View {
             }
         }
         .padding(14)
-        .frame(width: 276)
+        .frame(width: 278)
         .onAppear {
             state.refreshAccessibilityStatus()
+            state.refreshLaunchAtLoginStatus()
         }
     }
 
@@ -137,7 +156,7 @@ struct MenuBarPopoverView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("1. **Automatic:** Whenever Replit, Claude, ChatGPT, or Cursor is thinking, a frosted Dhikr pill glides beside your cursor — nothing to click.")
-                Text("2. **Contextual:** Remembrance shifts naturally with the time of day, and surfaces a daily Ayah during long sessions.")
+                Text("2. **Contextual:** Remembrance deepens from Tasbih to Dua to a daily Ayah based on time of day and wait length.")
                 Text("3. **One permission:** Allow Accessibility once so WaitDhikr can watch AI waits cleanly.")
             }
             .font(.system(size: 11.5))
@@ -203,20 +222,5 @@ struct MenuBarPopoverView: View {
     private func formatReclaimed(_ seconds: Int) -> String {
         if seconds < 60 { return "\(seconds)s" }
         return "\(seconds / 60)m"
-    }
-
-    private func copyClaudeHook() {
-        let hookJson = """
-        {
-          "hooks": {
-            "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "curl -s 'http://127.0.0.1:47831/start?label=Claude' >/dev/null || true" }] }],
-            "Stop": [{ "hooks": [{ "type": "command", "command": "curl -s 'http://127.0.0.1:47831/stop' >/dev/null || true" }] }]
-          }
-        }
-        """
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(hookJson, forType: .string)
-        copiedHook = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedHook = false }
     }
 }

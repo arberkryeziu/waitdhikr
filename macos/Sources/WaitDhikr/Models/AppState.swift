@@ -2,17 +2,25 @@ import Foundation
 import Combine
 import AppKit
 import ApplicationServices
+import ServiceManagement
+
+enum WaitDepthStage: Int {
+    case shortTasbih = 0   // 0–12s
+    case deeperDua = 1     // 12–22s
+    case dailyAyah = 2     // 22s+ or 30m+ unbroken work
+}
 
 final class AppState: ObservableObject {
     static let shared = AppState()
 
-    // Active wait session state
+    // Active wait session state (waitElapsedSeconds is intentionally NOT @Published to avoid 1Hz SwiftUI re-renders)
     @Published var isWaiting: Bool = false
     @Published var waitLabel: String = "AI is thinking"
-    @Published var waitElapsedSeconds: Int = 0
     @Published var currentWaitDhikrIndex: Int = 0
     @Published var currentWaitClickCount: Int = 0
+    @Published var waitDepthStage: WaitDepthStage = .shortTasbih
     @Published var showAyahInPill: Bool = false
+    private(set) var waitElapsedSeconds: Int = 0
 
     // Settings (minimal & contextual — no dropdowns)
     @Published var desktopAppWatcherEnabled: Bool = true
@@ -20,6 +28,7 @@ final class AppState: ObservableObject {
     @Published var subtleChimeEnabled: Bool = false {
         didSet { savePreferences() }
     }
+    @Published var launchAtLoginEnabled: Bool = false
     @Published var hasCompletedOnboarding: Bool = false {
         didSet { savePreferences() }
     }
@@ -27,7 +36,7 @@ final class AppState: ObservableObject {
     @Published var eyeResetIntervalMinutes: Int = 35
     @Published var eyeResetAutoEnabled: Bool = true
 
-    // Eye & Breath Reset overlay state (surfaces Ayah of the Day on long work sessions)
+    // Eye & Breath Reset overlay state
     @Published var isShowingEyeReset: Bool = false
     @Published var eyeResetSecondsLeft: Int = 20
     @Published var eyeResetShowsAyah: Bool = false
@@ -36,6 +45,7 @@ final class AppState: ObservableObject {
     @Published var reclaimedSecondsToday: Int = 0
     @Published var remembrancesToday: Int = 0
     @Published var resetsToday: Int = 0
+    @Published var waitsReclaimedToday: Int = 0
 
     // Accessibility permission state
     @Published var accessibilityGranted: Bool = false
@@ -50,7 +60,12 @@ final class AppState: ObservableObject {
     private var lastBreakDate: Date = Date()
 
     var activePhrases: [DhikrPhrase] {
-        ContextualDhikr.phrases()
+        switch waitDepthStage {
+        case .shortTasbih:
+            return ContextualDhikr.shortPhrases()
+        case .deeperDua, .dailyAyah:
+            return ContextualDhikr.deeperPhrases()
+        }
     }
 
     var currentPhrase: DhikrPhrase {
@@ -76,16 +91,81 @@ final class AppState: ObservableObject {
         loadPreferences()
         loadStats()
         refreshAccessibilityStatus()
+        refreshLaunchAtLoginStatus()
     }
 
     func refreshAccessibilityStatus() {
         let trusted = AXIsProcessTrusted()
         DispatchQueue.main.async {
             let wasTrusted = self.accessibilityGranted
-            self.accessibilityGranted = trusted
+            if self.accessibilityGranted != trusted {
+                self.accessibilityGranted = trusted
+            }
             if !wasTrusted && trusted {
                 self.onAccessibilityGranted?()
             }
+        }
+    }
+
+    func refreshLaunchAtLoginStatus() {
+        if #available(macOS 13.0, *) {
+            launchAtLoginEnabled = (SMAppService.mainApp.status == .enabled)
+        }
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        if #available(macOS 13.0, *) {
+            do {
+                if enabled {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+                launchAtLoginEnabled = (SMAppService.mainApp.status == .enabled)
+            } catch {
+                launchAtLoginEnabled = (SMAppService.mainApp.status == .enabled)
+            }
+        }
+    }
+
+    /// Safely merges WaitDhikr's Claude Code hooks into ~/.claude/settings.json without overwriting existing config.
+    func installClaudeCodeHook() -> String {
+        let fm = FileManager.default
+        let claudeDir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".claude", isDirectory: true)
+        let settingsURL = claudeDir.appendingPathComponent("settings.json")
+
+        do {
+            try fm.createDirectory(at: claudeDir, withIntermediateDirectories: true)
+            var root: [String: Any] = [:]
+            if fm.fileExists(atPath: settingsURL.path),
+               let data = try? Data(contentsOf: settingsURL),
+               let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                root = parsed
+            }
+
+            var hooks = (root["hooks"] as? [String: Any]) ?? [:]
+            let startCmd = "curl -s 'http://127.0.0.1:47831/start?label=Claude' >/dev/null || true"
+            let stopCmd = "curl -s 'http://127.0.0.1:47831/stop' >/dev/null || true"
+
+            let existingJSON = (try? String(contentsOf: settingsURL, encoding: .utf8)) ?? ""
+            if existingJSON.contains("127.0.0.1:47831/start") {
+                return "Claude hook active"
+            }
+
+            var promptHooks = (hooks["UserPromptSubmit"] as? [[String: Any]]) ?? []
+            promptHooks.append(["hooks": [["type": "command", "command": startCmd]]])
+            hooks["UserPromptSubmit"] = promptHooks
+
+            var stopHooks = (hooks["Stop"] as? [[String: Any]]) ?? []
+            stopHooks.append(["hooks": [["type": "command", "command": stopCmd]]])
+            hooks["Stop"] = stopHooks
+
+            root["hooks"] = hooks
+            let outData = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+            try outData.write(to: settingsURL, options: .atomic)
+            return "Claude hook installed"
+        } catch {
+            return "Could not write ~/.claude/settings.json"
         }
     }
 
@@ -104,8 +184,14 @@ final class AppState: ObservableObject {
                 self.isWaiting = true
                 self.waitElapsedSeconds = 0
                 self.currentWaitClickCount = 0
-                self.showAyahInPill = self.isLongUnbrokenSession
-                self.currentWaitDhikrIndex = Int.random(in: 0..<self.activePhrases.count)
+                if self.isLongUnbrokenSession {
+                    self.waitDepthStage = .dailyAyah
+                    self.showAyahInPill = true
+                } else {
+                    self.waitDepthStage = .shortTasbih
+                    self.showAyahInPill = false
+                }
+                self.currentWaitDhikrIndex = Int.random(in: 0..<max(self.activePhrases.count, 1))
                 self.onWaitStateChanged?(true)
                 self.startWaitTimer()
             }
@@ -117,8 +203,10 @@ final class AppState: ObservableObject {
             guard self.isWaiting else { return }
             self.isWaiting = false
             self.showAyahInPill = false
+            self.waitDepthStage = .shortTasbih
             self.waitTimer?.invalidate()
             self.waitTimer = nil
+            self.waitsReclaimedToday += 1
             self.reclaimedSecondsToday += max(self.waitElapsedSeconds, 1)
             self.remembrancesToday += max(self.currentWaitClickCount, 1)
             self.saveStats()
@@ -129,12 +217,15 @@ final class AppState: ObservableObject {
 
     func registerGlobalClick() {
         DispatchQueue.main.async {
-            let phrases = self.activePhrases
             if self.isWaiting {
+                let phrases = self.activePhrases
                 self.currentWaitClickCount += 1
                 self.remembrancesToday += 1
-                self.showAyahInPill = false
-                self.currentWaitDhikrIndex = (self.currentWaitDhikrIndex + 1) % phrases.count
+                if self.showAyahInPill {
+                    self.showAyahInPill = false
+                    self.waitDepthStage = .shortTasbih
+                }
+                self.currentWaitDhikrIndex = (self.currentWaitDhikrIndex + 1) % max(phrases.count, 1)
                 self.saveStats()
                 return
             }
@@ -143,7 +234,8 @@ final class AppState: ObservableObject {
             self.clickCounter += 1
             if self.clickCounter >= self.clicksPerDhikr {
                 self.clickCounter = 0
-                let phrase = phrases[self.remembrancesToday % phrases.count]
+                let phrases = ContextualDhikr.shortPhrases()
+                let phrase = phrases[self.remembrancesToday % max(phrases.count, 1)]
                 self.remembrancesToday += 1
                 self.saveStats()
                 self.onClickDhikrTriggered?(phrase)
@@ -197,11 +289,16 @@ final class AppState: ObservableObject {
         waitTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self = self, self.isWaiting else { return }
             self.waitElapsedSeconds += 1
-            // After 20s of a long AI/build wait, gently surface the Ayah of the Day
-            if self.waitElapsedSeconds == 20 {
+
+            // Duration-aware spiritual depth: 0-12s Tasbih -> 12-22s Deeper Dua -> 22s+ Ayah of the Day
+            if self.waitElapsedSeconds == 12 && !self.showAyahInPill {
+                self.waitDepthStage = .deeperDua
+                self.currentWaitDhikrIndex = 0
+            } else if self.waitElapsedSeconds == 22 {
+                self.waitDepthStage = .dailyAyah
                 self.showAyahInPill = true
             } else if self.waitElapsedSeconds % 6 == 0 && !self.showAyahInPill {
-                self.currentWaitDhikrIndex = (self.currentWaitDhikrIndex + 1) % self.activePhrases.count
+                self.currentWaitDhikrIndex = (self.currentWaitDhikrIndex + 1) % max(self.activePhrases.count, 1)
             }
         }
     }
@@ -223,6 +320,7 @@ final class AppState: ObservableObject {
             reclaimedSecondsToday = defaults.integer(forKey: "wd_reclaimed_seconds")
             remembrancesToday = defaults.integer(forKey: "wd_remembrances")
             resetsToday = defaults.integer(forKey: "wd_resets")
+            waitsReclaimedToday = defaults.integer(forKey: "wd_waits_reclaimed")
         }
     }
 
@@ -232,6 +330,7 @@ final class AppState: ObservableObject {
         defaults.set(reclaimedSecondsToday, forKey: "wd_reclaimed_seconds")
         defaults.set(remembrancesToday, forKey: "wd_remembrances")
         defaults.set(resetsToday, forKey: "wd_resets")
+        defaults.set(waitsReclaimedToday, forKey: "wd_waits_reclaimed")
     }
 
     private static func todayDateKey() -> String {

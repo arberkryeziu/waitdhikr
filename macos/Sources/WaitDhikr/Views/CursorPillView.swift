@@ -4,6 +4,7 @@ struct CursorPillView: View {
     @ObservedObject var state: AppState
     @State private var breathe = false
     @State private var appear = false
+    @State private var tapPulse = false
 
     private let gold = Color(red: 0.92, green: 0.80, blue: 0.56)
 
@@ -30,6 +31,7 @@ struct CursorPillView: View {
                         .foregroundColor(gold.opacity(0.92))
                         .lineLimit(1)
                 }
+                .transition(.opacity)
             } else {
                 Text(state.currentPhrase.arabic)
                     .font(.system(size: 16, weight: .semibold))
@@ -56,11 +58,23 @@ struct CursorPillView: View {
             .clipShape(Capsule())
             .overlay(
                 Capsule()
-                    .stroke(Color.white.opacity(0.14), lineWidth: 0.75)
+                    .stroke(Color.white.opacity(tapPulse ? 0.28 : 0.14), lineWidth: 0.75)
             )
         )
-        .scaleEffect(appear ? 1.0 : 0.92)
+        .scaleEffect(appear ? (tapPulse ? 1.035 : 1.0) : 0.92)
         .opacity(appear ? 1.0 : 0.0)
+        .animation(.easeInOut(duration: 0.22), value: state.showAyahInPill)
+        .onChange(of: state.currentWaitClickCount) { _, newValue in
+            guard newValue > 0 else { return }
+            withAnimation(.easeOut(duration: 0.09)) {
+                tapPulse = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.11) {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    tapPulse = false
+                }
+            }
+        }
         .onAppear {
             withAnimation(.easeOut(duration: 0.22)) {
                 appear = true
