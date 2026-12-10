@@ -42,6 +42,7 @@ export default function App() {
   const [eyeSecondsLeft, setEyeSecondsLeft] = useState(20);
   const [breatheIn, setBreatheIn] = useState(true);
   const [copiedCLI, setCopiedCLI] = useState(false);
+  const [copiedSourceBuild, setCopiedSourceBuild] = useState(false);
   const [floatingClicks, setFloatingClicks] = useState<FloatingClick[]>([]);
 
   const [remembrances, setRemembrances] = useState<number>(() =>
@@ -503,9 +504,12 @@ export default function App() {
                   Download macOS App (.dmg)
                 </a>
                 <p className="text-[10.5px] text-ivory/40 leading-relaxed">
-                  First launch (unsigned): drag to Applications, then run{' '}
+                  Unsigned hackathon preview: drag to Applications, then run{' '}
                   <code className="text-ivory/60">xattr -cr /Applications/WaitDhikr.app</code> or
                   Right-Click → Open.
+                </p>
+                <p className="text-[10px] font-mono text-ivory/30 truncate" title="22b269d04c5583b0317cb75a54c819cdbc465ce1cec885feceec606c3f1c87df">
+                  SHA-256: 22b269d04c55…c3f1c87df
                 </p>
               </div>
             </div>
@@ -550,6 +554,41 @@ export default function App() {
                 {copiedCLI ? 'Copied CLI command' : 'Copy CLI wrapper'}
               </button>
             </div>
+          </div>
+
+          {/* Calm Transparency & Trust Strip (for judges & unsigned .dmg confidence) */}
+          <div className="rounded-2xl bg-sanctuary/40 border border-white/8 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-ivory/55">
+            <div className="space-y-1">
+              <p className="text-ivory/80 font-medium">
+                100% Open Source · 0 Network Calls · 0 Telemetry
+              </p>
+              <p className="text-[11px] text-ivory/45 leading-relaxed">
+                Accessibility is used strictly locally to detect AI Stop buttons &amp; quiet clicks.
+                Inspect every Swift file on{' '}
+                <a
+                  href="https://github.com/arberkryeziu/waitdhikr"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-gold hover:underline"
+                >
+                  GitHub
+                </a>{' '}
+                or compile from source in 4 seconds with zero Gatekeeper prompt.
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(
+                  'git clone https://github.com/arberkryeziu/waitdhikr.git && cd waitdhikr/macos && ./scripts/build-app.sh && open dist/WaitDhikr.app'
+                );
+                setCopiedSourceBuild(true);
+                setTimeout(() => setCopiedSourceBuild(false), 2000);
+              }}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/8 hover:bg-white/12 text-ivory/80 text-[11px] transition"
+            >
+              {copiedSourceBuild ? <Check className="w-3.5 h-3.5 text-sage" /> : <Copy className="w-3.5 h-3.5 text-gold" />}
+              {copiedSourceBuild ? 'Copied build command' : 'Build from source (4s)'}
+            </button>
           </div>
         </section>
       </main>

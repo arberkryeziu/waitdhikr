@@ -120,8 +120,10 @@ final class DesktopAIWatcher {
 
         guard let windowElement = mainWindow(forPID: pid) else { return }
 
+        let t0 = CFAbsoluteTimeGetCurrent()
         var visited = 0
         let busy = containsStopButton(in: windowElement, depth: 0, maxDepth: 24, visited: &visited)
+        PerfMetrics.shared.recordAXScan(milliseconds: (CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
 
         if busy {
             consecutiveIdleScans = 0

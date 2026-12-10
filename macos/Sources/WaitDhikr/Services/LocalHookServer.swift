@@ -108,6 +108,8 @@ final class LocalHookServer {
             return "{\"status\":\"eye_reset_started\"}"
         case "/debug":
             return onDebugRequest?() ?? "debug unavailable"
+        case "/perf":
+            return PerfMetrics.shared.report()
         case "/status":
             let waiting = AppState.shared.isWaiting
             let rem = AppState.shared.remembrancesToday

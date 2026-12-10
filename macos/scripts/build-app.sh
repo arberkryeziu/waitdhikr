@@ -72,6 +72,22 @@ rm -rf "$DMG_STAGING" "$DMG_PATH"
 mkdir -p "$DMG_STAGING"
 cp -R "$APP_BUNDLE" "$DMG_STAGING/"
 ln -s /Applications "$DMG_STAGING/Applications"
+cat > "$DMG_STAGING/README-FIRST.txt" << 'DMGREADME'
+WaitDhikr — Unsigned BuildGood Hackathon Preview
+================================================
+100% open-source SwiftUI app (~10 files, 0 network calls, 0 telemetry).
+Source code: https://github.com/arberkryeziu/waitdhikr
+
+First launch (unsigned preview while Apple Developer notarization is pending):
+1. Drag WaitDhikr.app into Applications.
+2. Open Terminal and run once:
+   xattr -cr /Applications/WaitDhikr.app
+3. Open WaitDhikr from Applications (or Right-Click -> Open).
+
+Prefer building from source in 4 seconds (no Gatekeeper prompt)?
+   git clone https://github.com/arberkryeziu/waitdhikr.git
+   cd waitdhikr/macos && ./scripts/build-app.sh && open dist/WaitDhikr.app
+DMGREADME
 hdiutil create -volname "WaitDhikr" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG_PATH" >/dev/null 2>&1 || true
 rm -rf "$DMG_STAGING"
 

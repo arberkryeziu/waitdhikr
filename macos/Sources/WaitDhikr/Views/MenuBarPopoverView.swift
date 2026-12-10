@@ -5,6 +5,7 @@ struct MenuBarPopoverView: View {
     @ObservedObject var state: AppState
     let onOpenAccessibility: () -> Void
     @State private var hookStatusMessage: String?
+    @State private var copiedCard = false
 
     private let gold = Color(red: 0.88, green: 0.72, blue: 0.42)
     private let sage = Color(red: 0.56, green: 0.72, blue: 0.62)
@@ -109,11 +110,32 @@ struct MenuBarPopoverView: View {
                     .toggleStyle(.switch)
                 }
 
-                if state.waitsReclaimedToday > 0 {
-                    Text("Today you turned \(state.waitsReclaimedToday) \(state.waitsReclaimedToday == 1 ? "wait" : "waits") into remembrance.")
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.secondary)
+                if let salah = state.preSalahHint {
+                    Text(salah.shortText)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(gold)
                 }
+
+                // Calm daily reflection + 1-click Barakah Card copy
+                Button(action: {
+                    if BarakahCardRenderer.copyCardToClipboard(
+                        waits: state.waitsReclaimedToday,
+                        remembrances: state.remembrancesToday,
+                        reclaimedSeconds: state.reclaimedSecondsToday
+                    ) {
+                        copiedCard = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { copiedCard = false }
+                    }
+                }) {
+                    HStack(spacing: 4) {
+                        Text(copiedCard
+                             ? "Barakah card copied to clipboard"
+                             : "Today: \(state.waitsReclaimedToday) \(state.waitsReclaimedToday == 1 ? "wait" : "waits") reclaimed · Copy card")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(copiedCard ? sage : .secondary)
+                    }
+                }
+                .buttonStyle(.plain)
 
                 Divider()
 
@@ -146,6 +168,7 @@ struct MenuBarPopoverView: View {
         .onAppear {
             state.refreshAccessibilityStatus()
             state.refreshLaunchAtLoginStatus()
+            state.refreshPreSalahHint()
         }
     }
 

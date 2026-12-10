@@ -6,6 +6,7 @@ final class WaitDhikrCoordinator: ObservableObject {
     let hookServer = LocalHookServer(port: 47831)
     let mouseMonitor = MouseMonitor()
     let desktopWatcher = DesktopAIWatcher()
+    let buildWatcher = BuildProcessWatcher()
     let resetScheduler = ResetScheduler()
     let cursorPill = CursorPillController()
     let clickFloat = ClickFloatController()
@@ -55,6 +56,7 @@ final class WaitDhikrCoordinator: ObservableObject {
         hookServer.start()
         mouseMonitor.start()
         desktopWatcher.start()
+        buildWatcher.start()
         resetScheduler.start()
     }
 }

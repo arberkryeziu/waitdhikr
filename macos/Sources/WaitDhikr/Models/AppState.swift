@@ -20,6 +20,7 @@ final class AppState: ObservableObject {
     @Published var currentWaitClickCount: Int = 0
     @Published var waitDepthStage: WaitDepthStage = .shortTasbih
     @Published var showAyahInPill: Bool = false
+    @Published var preSalahHint: SalahHorizonHint? = nil
     private(set) var waitElapsedSeconds: Int = 0
 
     // Settings (minimal & contextual — no dropdowns)
@@ -92,6 +93,16 @@ final class AppState: ObservableObject {
         loadStats()
         refreshAccessibilityStatus()
         refreshLaunchAtLoginStatus()
+        refreshPreSalahHint()
+    }
+
+    func refreshPreSalahHint() {
+        let hint = PrayerTimeEstimator.quietHorizonHint()
+        DispatchQueue.main.async {
+            if self.preSalahHint != hint {
+                self.preSalahHint = hint
+            }
+        }
     }
 
     func refreshAccessibilityStatus() {
@@ -180,6 +191,7 @@ final class AppState: ObservableObject {
     func startWaiting(label: String = "AI is thinking") {
         DispatchQueue.main.async {
             self.waitLabel = label
+            self.preSalahHint = PrayerTimeEstimator.quietHorizonHint()
             if !self.isWaiting {
                 self.isWaiting = true
                 self.waitElapsedSeconds = 0
